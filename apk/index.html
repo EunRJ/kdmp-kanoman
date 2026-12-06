@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KDMP Kanoman — APK Master</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #b91c1c;
+      --primary-dark: #991b1b;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bg-brand { background-color: var(--primary); }
+    .bg-brand-dark { background-color: var(--primary-dark); }
+    .text-brand { color: var(--primary); }
+    .border-brand { border-color: var(--primary); }
+
+    @keyframes scanLaser {
+      0% { top: 10%; }
+      50% { top: 86%; }
+      100% { top: 10%; }
+    }
+    .laser-line {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #ef4444, #ffffff, #ef4444, transparent);
+      box-shadow: 0 0 12px #ef4444;
+      animation: scanLaser 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <header class="bg-brand text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="headerLogoBox" class="w-11 h-11 rounded-xl bg-white text-brand font-extrabold flex items-center justify-center overflow-hidden shrink-0 shadow">
+          <span id="headerLogoText">KD</span>
+          <img id="headerLogoImg" src="" alt="Logo" class="w-full h-full object-cover hidden" />
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerAppName" class="font-bold text-base leading-tight truncate">KDMP Kanoman</h1>
+          <div class="flex items-center gap-1.5 text-xs text-red-100 mt-0.5">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span>
+            <span id="syncStatusText">APK Master • Connecting...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="roleBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-white text-brand shadow-sm">
+          PEMANTAU
+        </span>
+        <button id="btnSwitchMode" onclick="handleModeButtonClick()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-black/25 hover:bg-black/35 border border-white/25 transition">
+          Masuk Admin
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[92%]">
+    <div id="toastInner" class="px-4 py-2.5 rounded-xl shadow-lg text-white text-xs font-semibold text-center bg-slate-900"></div>
+  </div>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+    <div id="newKasirAlert" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 flex items-center justify-between gap-3">
+      <div class="text-xs">
+        <span class="font-bold">Data Baru dari Kasir Web:</span>
+        <span id="newKasirAlertText">Ada NIK/KK atau transaksi baru masuk.</span>
+      </div>
+      <button onclick="goToAdminWargaFromAlert()" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold shrink-0">
+        Cek Warga
+      </button>
+    </div>
+
+    <section id="viewPemantau" class="space-y-4">
+      <div class="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 grid grid-cols-2 gap-1.5 text-xs font-bold">
+        <button id="pubTabBtn-jatah" onclick="openPemantauTab('jatah')" class="pub-tab-btn py-2.5 px-3 rounded-xl bg-brand text-white">
+          Cek Jatah
+        </button>
+        <button id="pubTabBtn-katalog" onclick="openPemantauTab('katalog')" class="pub-tab-btn py-2.5 px-3 rounded-xl text-slate-600">
+          Katalog
+        </button>
+      </div>
+
+      <div id="pubTab-jatah" class="pub-panel space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-sm text-slate-800">Cek Jatah & Status Warga</h2>
+            <span class="text-[11px] text-slate-500">Mode Baca Saja</span>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="searchCitizenInput" oninput="renderCitizenLookup()" type="text" placeholder="Ketik NIK (16 digit), No. KK, atau Nama..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-red-500" />
+            <button onclick="openLensModal('lookup')" class="px-3.5 py-2.5 rounded-xl bg-brand text-white text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm">
+              <span>📷</span>
+              <span>Scan Lens</span>
+            </button>
+          </div>
+
+          <div id="citizenLookupResult" class="space-y-2 pt-1"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-xs uppercase tracking-wide text-slate-500">Ringkasan Stok & Aturan Jatah</h3>
+            <button onclick="openPemantauTab('katalog')" class="text-xs font-bold text-brand hover:underline">
+              Buka Katalog Lengkap →
+            </button>
+          </div>
+          <div id="quickCatalogPreview" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div id="pubTab-katalog" class="pub-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-bold text-sm text-slate-800">Katalog Barang & Stok</h2>
+              <p class="text-[11px] text-slate-500">Klik salah satu produk untuk melihat detail lengkap</p>
+            </div>
+            <span id="catalogCountBadge" class="text-xs font-semibold text-brand">0 item</span>
+          </div>
+          <div id="publicCatalogList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-sm text-slate-800">Riwayat Transaksi Terbaru</h3>
+          <div id="publicTxList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewAdmin" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 grid grid-cols-5 gap-1 text-xs font-bold">
+        <button id="tabBtn-warga" onclick="openAdminTab('warga')" class="admin-tab-btn py-2 px-1 rounded-xl bg-brand text-white">Warga</button>
+        <button id="tabBtn-produk" onclick="openAdminTab('produk')" class="admin-tab-btn py-2 px-1 rounded-xl text-slate-600">Produk</button>
+        <button id="tabBtn-opname" onclick="openAdminTab('opname')" class="admin-tab-btn py-2 px-1 rounded-xl text-slate-600">Opname</button>
+        <button id="tabBtn-ekspor" onclick="openAdminTab('ekspor')" class="admin-tab-btn py-2 px-1 rounded-xl text-slate-600">Ekspor</button>
+        <button id="tabBtn-setting" onclick="openAdminTab('setting')" class="admin-tab-btn py-2 px-1 rounded-xl text-slate-600">Setting</button>
+      </div>
+
+      <div id="adminTab-warga" class="admin-panel space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 class="font-bold text-sm text-slate-800">Master Data KK & Anggota Keluarga</h2>
+            <p class="text-xs text-slate-500">Input dinamis per anggota, scan KK/NIK, upload berkas, atau hapus KK</p>
+          </div>
+          <button onclick="openFamilyModal()" class="px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-bold shrink-0">
+            + Tambah KK
+          </button>
+        </div>
+
+        <input id="adminWargaSearch" oninput="renderAdminFamilies()" type="text" placeholder="Cari No. KK, NIK anggota, atau nama..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:border-red-500" />
+
+        <div id="adminFamilyList" class="space-y-3"></div>
+      </div>
+
+      <div id="adminTab-produk" class="admin-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 class="font-bold text-sm text-slate-800">Kelola Produk & Aturan Jatah</h2>
+            <p class="text-xs text-slate-500">Tambah, edit foto/harga/stok/kuota, atau hapus produk</p>
+          </div>
+          <button onclick="openProductModal()" class="px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-bold shrink-0">
+            + Produk
+          </button>
+        </div>
+
+        <div id="adminProductList" class="space-y-3"></div>
+      </div>
+
+      <div id="adminTab-opname" class="admin-panel hidden space-y-4">
+        <form onsubmit="handleAddOpname(event)" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h2 class="font-bold text-sm text-slate-800">Catat Stok Masuk / Opname</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Produk</label>
+              <select id="opnameProductId" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Masuk</label>
+              <input id="opnameQty" type="number" min="1" required placeholder="Contoh: 25"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Kadaluarsa (Opsional)</label>
+              <input id="opnameExp" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Lampiran Surat / Nota (JPG/PNG/PDF)</label>
+              <input id="opnameFileInput" type="file" accept="image/*,application/pdf" onchange="handleOpnameFile(event)"
+                class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold" />
+              <p id="opnameFileName" class="text-[11px] text-emerald-700 mt-1"></p>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan</label>
+            <input id="opnameNote" type="text" placeholder="Contoh: Penerimaan batch subsidi minggu ini"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-bold shadow-sm">
+            Simpan & Tambah Stok
+          </button>
+        </form>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="font-bold text-sm text-slate-800">Riwayat Stock Opname</h3>
+          <div id="opnameHistoryList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div id="adminTab-ekspor" class="admin-panel hidden space-y-3">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h2 class="font-bold text-sm text-slate-800">Ekspor Laporan CSV (Excel)</h2>
+          <p class="text-xs text-slate-500">Unduh data terbaru dari sistem dalam format CSV.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            <button onclick="exportCSV('warga')" class="py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+              Export Data Warga
+            </button>
+            <button onclick="exportCSV('produk')" class="py-2.5 px-3 rounded-xl bg-blue-600 text-white text-xs font-bold">
+              Export Stok Produk
+            </button>
+            <button onclick="exportCSV('transaksi')" class="py-2.5 px-3 rounded-xl bg-slate-800 text-white text-xs font-bold">
+              Export Transaksi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminTab-setting" class="admin-panel hidden space-y-4">
+        <form onsubmit="handleSaveSettings(event)" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+          <h2 class="font-bold text-sm text-slate-800">Pengaturan Identitas & Keamanan PIN</h2>
+
+          <div class="flex items-center gap-4">
+            <div id="settingLogoPreview" class="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+              <span class="text-xs font-bold text-slate-400">Logo</span>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-600">Ganti Logo Aplikasi</label>
+              <input type="file" accept="image/*" onchange="handleLogoUpload(event)"
+                class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-red-50 file:text-brand file:font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Aplikasi</label>
+              <input id="settingAppName" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Warna Utama</label>
+              <input id="settingThemeColor" type="color" class="w-full h-10 rounded-xl border border-slate-300 p-1 bg-white" />
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-3">
+            <div class="text-xs font-bold text-red-900">PIN Keamanan Terpusat (PIN lama otomatis ditolak)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Admin Baru</label>
+                <input id="settingPinAdmin" type="text" inputmode="numeric" required minlength="4"
+                  class="w-full px-3 py-2 rounded-xl border border-red-300 bg-white text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Pegawai (untuk Web Kasir)</label>
+                <input id="settingPinPegawai" type="text" inputmode="numeric" required minlength="4"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono" />
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="text-xs font-bold text-slate-800">Koneksi Supabase Cloud</div>
+            <input id="settingSupabaseUrl" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+            <input id="settingSupabaseKey" type="password" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+            <button type="button" onclick="reconnectSupabase()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold">
+              Tes & Hubungkan Supabase
+            </button>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-bold shadow-sm">
+            Simpan Pengaturan
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div id="productDetailModal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">Detail Produk</h3>
+        <button onclick="closeProductDetailModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl">&times;</button>
+      </div>
+      <div id="productDetailBody" class="space-y-3"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button onclick="jumpToQuotaCheckFromDetail()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+          Cek Jatah Warga
+        </button>
+        <button onclick="closeProductDetailModal()" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pinModal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">Verifikasi PIN Admin</h3>
+        <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500">Masukkan PIN Admin aktif untuk membuka akses APK Master.</p>
+      <form onsubmit="submitPinLogin(event)" class="space-y-3">
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="10" required placeholder="Masukkan PIN Admin"
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-lg font-mono tracking-widest focus:outline-none focus:border-red-500" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-bold">
+          Masuk Mode Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="familyModal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 id="familyModalTitle" class="font-bold text-base text-slate-900">Tambah Kartu Keluarga</h3>
+        <button onclick="closeFamilyModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl">&times;</button>
+      </div>
+
+      <form onsubmit="handleSaveFamily(event)" class="space-y-4">
+        <input type="hidden" id="editFamilyId" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor KK (16 Digit)</label>
+          <div class="flex gap-2">
+            <input id="familyNoKK" type="text" inputmode="numeric" maxlength="16" required placeholder="320301xxxxxxxxxx"
+              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+            <button type="button" onclick="openLensModal('kk')" class="px-3 py-2 rounded-xl bg-brand text-white text-xs font-bold shrink-0">
+              📷 Scan Lens
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kepala Keluarga</label>
+            <input id="familyHeadName" type="text" required placeholder="Nama lengkap kepala keluarga"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Berkas KK (JPG/PNG/PDF)</label>
+            <input type="file" accept="image/*,application/pdf" onchange="handleFamilyDocUpload(event)"
+              class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold" />
+            <p id="familyDocLabel" class="text-[11px] text-emerald-700 mt-1 truncate"></p>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-800">Anggota Keluarga (Baris Dinamis)</label>
+            <button type="button" onclick="addMemberRow()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">
+              + Tambah Anggota
+            </button>
+          </div>
+          <div id="memberRowsContainer" class="space-y-2.5"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="closeFamilyModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+            Batal
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold">
+            Simpan Data KK
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="productModal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 id="productModalTitle" class="font-bold text-base text-slate-900">Tambah Produk</h3>
+        <button onclick="closeProductModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl">&times;</button>
+      </div>
+
+      <form onsubmit="handleSaveProduct(event)" class="space-y-3">
+        <input type="hidden" id="editProductId" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Produk</label>
+          <input id="prodName" type="text" required placeholder="Contoh: Beras SPHP 5kg"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Harga (Rp)</label>
+            <input id="prodPrice" type="number" min="0" required placeholder="54000"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Stok</label>
+            <input id="prodStock" type="number" min="0" required placeholder="100"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Satuan</label>
+            <input id="prodUnit" type="text" required value="sak"
+              class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Basis Jatah</label>
+            <select id="prodQuotaBasis" class="w-full px-2 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+              <option value="KK">Per KK</option>
+              <option value="NIK">Per NIK</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Periode</label>
+            <select id="prodQuotaPeriod" class="w-full px-2 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+              <option value="MINGGUAN">Mingguan</option>
+              <option value="HARIAN">Harian</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Maksimal Jatah per Periode</label>
+          <input id="prodMaxQuota" type="number" min="1" required value="2"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Foto Produk</label>
+          <input type="file" accept="image/*" onchange="handleProductPhotoUpload(event)"
+            class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold" />
+          <img id="prodPhotoPreview" src="" alt="Preview Foto" class="w-20 h-20 object-cover rounded-xl mt-2 hidden border" />
+        </div>
+
+        <div class="flex justify-between items-center pt-2 border-t">
+          <button type="button" id="btnDeleteProductModal" onclick="deleteProductFromModal()" class="hidden px-3 py-2 rounded-xl bg-red-100 text-red-700 text-xs font-bold">
+            Hapus Produk
+          </button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" onclick="closeProductModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+              Batal
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold">
+              Simpan Produk
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="lensModal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4">
+    <div class="bg-slate-950 text-white rounded-2xl max-w-md w-full p-4 space-y-3 border border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="lensTitle" class="font-bold text-sm">Scan Lens NIK / Nomor KK</h3>
+          <p class="text-[11px] text-slate-400">Arahkan kamera ke angka NIK/KK atau pilih foto dokumen</p>
+        </div>
+        <button onclick="closeLensModal()" class="text-slate-300 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+
+      <div class="relative h-52 rounded-xl overflow-hidden bg-slate-900 border border-slate-700 flex items-center justify-center">
+        <video id="lensVideo" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+        <img id="lensCapturedImg" src="" alt="Scanned" class="w-full h-full object-cover hidden" />
+        <div id="lensPlaceholder" class="text-center px-4 space-y-1">
+          <div class="text-2xl">🔍</div>
+          <p class="text-xs text-slate-300">Kamera / Lens Scanner Aktif</p>
+          <p class="text-[11px] text-slate-500">Bisa pakai kamera belakang atau pilih foto KTP/KK</p>
+        </div>
+
+        <div class="pointer-events-none absolute inset-6 border-2 border-red-400/80 rounded-xl"></div>
+        <div class="pointer-events-none laser-line"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="startRearCamera()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">
+          Kamera Belakang
+        </button>
+        <label class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-center cursor-pointer">
+          Upload Foto / Dokumen
+          <input type="file" accept="image/*" onchange="handleLensFile(event)" class="hidden" />
+        </label>
+      </div>
+
+      <div class="space-y-1.5 pt-1">
+        <div class="text-[11px] text-slate-400">Uji Ekstraksi Angka Instan:</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="applyLensNumber('3203015305960001', 'Enok Rohayani Jihad')" class="px-2.5 py-1 rounded-lg bg-red-600/20 border border-red-500/40 text-red-200 text-[11px] font-mono">
+            NIK: 3203015305960001
+          </button>
+          <button type="button" onclick="applyLensNumber('3203010305960001', 'Keluarga Kanoman')" class="px-2.5 py-1 rounded-lg bg-blue-600/20 border border-blue-500/40 text-blue-200 text-[11px] font-mono">
+            KK: 3203010305960001
+          </button>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <input id="lensExtractedNumber" type="text" inputmode="numeric" maxlength="20" placeholder="Hasil baca 16 digit NIK/KK..."
+          class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-mono" />
+        <button type="button" onclick="confirmLensValue()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+          Pakai Angka
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kdmp_kanoman_apk_v1';
+    const DEFAULT_SUPABASE_URL = 'https://eeyzicptqjuvrcumkjxr.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_ozJDqxq7_iu_mgfpnChQFQ_Rf59-Vkv';
+
+    const DEFAULT_STATE = {
+      settings: {
+        appName: 'KDMP Kanoman',
+        logoUrl: '',
+        themeColor: '#b91c1c',
+        pinAdmin: '1234',
+        pinPegawai: '5678',
+        supabaseUrl: DEFAULT_SUPABASE_URL,
+        supabaseAnonKey: DEFAULT_SUPABASE_ANON_KEY
+      },
+      families: [
+        {
+          id: 'fam-1',
+          noKK: '3203010305960001',
+          headName: 'Enok Rohayani Jihad',
+          docName: 'kk_kanoman_01.jpg',
+          members: [
+            { id: 'm-1', nik: '3203015305960001', name: 'Enok Rohayani Jihad', relation: 'Kepala Keluarga', docName: 'ktp_kanoman_01.jpg' },
+            { id: 'm-2', nik: '3203011202880002', name: 'Ahmad Hidayat', relation: 'Anggota Keluarga', docName: 'ktp_kanoman_02.jpg' }
+          ]
+        },
+        {
+          id: 'fam-2',
+          noKK: '3203011202200005',
+          headName: 'Siti Rahmawati',
+          docName: 'kk_kanoman_02.jpg',
+          members: [
+            { id: 'm-3', nik: '3203015305960005', name: 'Siti Rahmawati', relation: 'Kepala Keluarga', docName: 'ktp_kanoman_05.jpg' }
+          ]
+        }
+      ],
+      products: [
+        { id: 'prd-1', name: 'Beras SPHP Subsidi 5kg', price: 54000, stock: 120, unit: 'sak', quotaBasis: 'KK', quotaPeriod: 'MINGGUAN', maxQuota: 2, photoUrl: '' },
+        { id: 'prd-2', name: 'Minyakita 1 Liter', price: 14000, stock: 85, unit: 'botol', quotaBasis: 'NIK', quotaPeriod: 'MINGGUAN', maxQuota: 2, photoUrl: '' },
+        { id: 'prd-3', name: 'Gula Pasir Konsumsi 1kg', price: 16000, stock: 60, unit: 'kg', quotaBasis: 'NIK', quotaPeriod: 'HARIAN', maxQuota: 1, photoUrl: '' }
+      ],
+      opnameHistory: [
+        { id: 'opn-1', productId: 'prd-1', productName: 'Beras SPHP Subsidi 5kg', qty: 120, expDate: '2027-06-30', note: 'Stok opname awal KDMP Kanoman', docName: 'opname_kanoman_01.pdf', createdAt: new Date().toISOString() }
+      ],
+      transactions: [
+        { id: 'trx-1', nikOrKK: '3203015305960001', buyerName: 'Enok Rohayani Jihad', productId: 'prd-2', productName: 'Minyakita 1 Liter', qty: 1, totalPrice: 14000, createdAt: new Date().toISOString() }
+      ]
+    };
+
+    let state = loadLocalState();
+    let isAdminLoggedIn = false;
+    let currentPemantauTab = 'jatah';
+    let currentAdminTab = 'warga';
+    let activeDetailProductId = null;
+    let tempFamilyDocName = '';
+    let tempProductPhotoUrl = '';
+    let tempOpnameFileName = '';
+    let lensTarget = null;
+    let cameraStream = null;
+    let supabaseClient = null;
+    let realtimeChannel = null;
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          settings: {
+            ...structuredClone(DEFAULT_STATE.settings),
+            ...(parsed.settings || {}),
+            supabaseUrl: DEFAULT_SUPABASE_URL,
+            supabaseAnonKey: DEFAULT_SUPABASE_ANON_KEY
+          }
+        };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveLocalState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      inner.textContent = msg;
+      inner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-white text-xs font-semibold text-center ' + (
+        type === 'error' ? 'bg-red-700' : type === 'success' ? 'bg-emerald-700' : 'bg-slate-900'
+      );
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
+    }
+
+    function applyThemeAndHeader() {
+      const root = document.documentElement;
+      const color = state.settings.themeColor || '#b91c1c';
+      root.style.setProperty('--primary', color);
+      root.style.setProperty('--primary-dark', color);
+
+      document.title = `${state.settings.appName || 'KDMP Kanoman'} — APK Master`;
+      document.getElementById('headerAppName').textContent = state.settings.appName || 'KDMP Kanoman';
+
+      const logoImg = document.getElementById('headerLogoImg');
+      const logoText = document.getElementById('headerLogoText');
+      const settingPreview = document.getElementById('settingLogoPreview');
+
+      if (state.settings.logoUrl) {
+        logoImg.src = state.settings.logoUrl;
+        logoImg.classList.remove('hidden');
+        logoText.classList.add('hidden');
+        settingPreview.innerHTML = `<img src="${state.settings.logoUrl}" class="w-full h-full object-cover" />`;
+      } else {
+        logoImg.classList.add('hidden');
+        logoText.classList.remove('hidden');
+        settingPreview.innerHTML = `<span class="text-xs font-bold text-slate-400">Logo</span>`;
+      }
+
+      const badge = document.getElementById('roleBadge');
+      const btnSwitch = document.getElementById('btnSwitchMode');
+      if (isAdminLoggedIn) {
+        badge.textContent = 'ADMIN';
+        btnSwitch.textContent = 'Keluar Admin';
+        document.getElementById('viewPemantau').classList.add('hidden');
+        document.getElementById('viewAdmin').classList.remove('hidden');
+      } else {
+        badge.textContent = 'PEMANTAU';
+        btnSwitch.textContent = 'Masuk Admin';
+        document.getElementById('viewPemantau').classList.remove('hidden');
+        document.getElementById('viewAdmin').classList.add('hidden');
+      }
+    }
+
+    function handleModeButtonClick() {
+      if (isAdminLoggedIn) {
+        isAdminLoggedIn = false;
+        applyThemeAndHeader();
+        openPemantauTab(currentPemantauTab);
+        renderAll();
+        showToast('Kembali ke Mode Pemantau');
+      } else {
+        openPinModal();
+      }
+    }
+
+    function goToAdminWargaFromAlert() {
+      if (!isAdminLoggedIn) {
+        currentAdminTab = 'warga';
+        openPinModal();
+        return;
+      }
+      openAdminTab('warga');
+    }
+
+    function openPemantauTab(tabName) {
+      currentPemantauTab = tabName;
+      document.querySelectorAll('.pub-panel').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.pub-tab-btn').forEach(btn => {
+        btn.className = 'pub-tab-btn py-2.5 px-3 rounded-xl text-slate-600';
+      });
+      const panel = document.getElementById('pubTab-' + tabName);
+      const btn = document.getElementById('pubTabBtn-' + tabName);
+      if (panel) panel.classList.remove('hidden');
+      if (btn) btn.className = 'pub-tab-btn py-2.5 px-3 rounded-xl bg-brand text-white';
+    }
+
+    function openPinModal() {
+      document.getElementById('pinInput').value = '';
+      const m = document.getElementById('pinModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => document.getElementById('pinInput').focus(), 100);
+    }
+
+    function closePinModal() {
+      const m = document.getElementById('pinModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function submitPinLogin(e) {
+      e.preventDefault();
+      await pullLatestFromSupabaseIfConnected();
+      const entered = document.getElementById('pinInput').value.trim();
+      const activeAdminPin = String(state.settings.pinAdmin || '1234');
+
+      if (entered === activeAdminPin) {
+        isAdminLoggedIn = true;
+        closePinModal();
+        applyThemeAndHeader();
+        openAdminTab(currentAdminTab);
+        renderAll();
+        showToast('Login Admin berhasil', 'success');
+      } else {
+        showToast('PIN Admin salah! PIN lama tidak berlaku.', 'error');
+      }
+    }
+
+    function openAdminTab(tabName) {
+      currentAdminTab = tabName;
+      document.querySelectorAll('.admin-panel').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        btn.className = 'admin-tab-btn py-2 px-1 rounded-xl text-slate-600';
+      });
+      const panel = document.getElementById('adminTab-' + tabName);
+      const btn = document.getElementById('tabBtn-' + tabName);
+      if (panel) panel.classList.remove('hidden');
+      if (btn) btn.className = 'admin-tab-btn py-2 px-1 rounded-xl bg-brand text-white';
+
+      if (tabName === 'warga') {
+        document.getElementById('newKasirAlert').classList.add('hidden');
+      }
+      if (tabName === 'opname') {
+        populateOpnameProductSelect();
+      }
+      if (tabName === 'setting') {
+        populateSettingsForm();
+      }
+    }
+
+    function formatRupiah(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function getQuotaUsed(product, nikOrKK) {
+      const now = new Date();
+      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const dayOfWeek = now.getDay();
+      const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday);
+      const cutoff = product.quotaPeriod === 'HARIAN' ? startOfDay : startOfWeek;
+
+      let relatedIds = new Set([nikOrKK]);
+      if (product.quotaBasis === 'KK') {
+        const famByKK = state.families.find(f => f.noKK === nikOrKK);
+        const famByMember = state.families.find(f => (f.members || []).some(m => m.nik === nikOrKK));
+        const targetFam = famByKK || famByMember;
+        if (targetFam) {
+          relatedIds.add(targetFam.noKK);
+          (targetFam.members || []).forEach(m => relatedIds.add(m.nik));
+        }
+      }
+
+      return state.transactions
+        .filter(t => t.productId === product.id && relatedIds.has(t.nikOrKK) && new Date(t.createdAt) >= cutoff)
+        .reduce((sum, t) => sum + Number(t.qty || 0), 0);
+    }
+
+    function renderCitizenLookup() {
+      const q = (document.getElementById('searchCitizenInput').value || '').trim().toLowerCase();
+      const container = document.getElementById('citizenLookupResult');
+
+      if (!q) {
+        container.innerHTML = `<p class="text-xs text-slate-400">Masukkan NIK/KK/Nama atau tekan Scan Lens untuk melihat sisa jatah.</p>`;
+        return;
+      }
+
+      const matches = [];
+      state.families.forEach(fam => {
+        const kkMatch = (fam.noKK || '').toLowerCase().includes(q) || (fam.headName || '').toLowerCase().includes(q);
+        (fam.members || []).forEach(m => {
+          if (kkMatch || (m.nik || '').toLowerCase().includes(q) || (m.name || '').toLowerCase().includes(q)) {
+            matches.push({ fam, member: m });
+          }
+        });
+      });
+
+      if (matches.length === 0) {
+        container.innerHTML = `<div class="p-3 rounded-xl bg-slate-50 text-xs text-slate-500">Data warga belum terdaftar.</div>`;
+        return;
+      }
+
+      container.innerHTML = matches.slice(0, 6).map(({ fam, member }) => {
+        const quotaLines = state.products.map(p => {
+          const key = p.quotaBasis === 'KK' ? fam.noKK : member.nik;
+          const used = getQuotaUsed(p, key);
+          const rem = Math.max(0, Number(p.maxQuota || 0) - used);
+          return `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-[11px] text-slate-700 mr-1 mb-1">
+            ${p.name}: <b>${rem}/${p.maxQuota}</b> ${p.unit} (${p.quotaPeriod.toLowerCase()})
+          </span>`;
+        }).join('');
+
+        return `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-xs text-slate-900">${member.name} <span class="font-normal text-slate-500">(${member.relation || 'Anggota'})</span></div>
+              <span class="text-[11px] font-mono text-slate-600">KK: ${fam.noKK}</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-600">NIK: ${member.nik}</div>
+            <div class="pt-1">${quotaLines}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderQuickCatalogPreview() {
+      const box = document.getElementById('quickCatalogPreview');
+      if (!state.products.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada produk.</p>`;
+        return;
+      }
+      box.innerHTML = state.products.map(p => `
+        <button type="button" onclick="openProductDetailModal('${p.id}')"
+          class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-red-300 bg-slate-50/70 flex items-center justify-between gap-2 transition">
+          <div class="min-w-0">
+            <div class="font-bold text-xs text-slate-900 truncate">${p.name}</div>
+            <div class="text-[11px] text-slate-500">${formatRupiah(p.price)}/${p.unit} • Jatah ${p.maxQuota} ${p.unit}/${p.quotaBasis} (${p.quotaPeriod.toLowerCase()})</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${p.stock > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">
+            ${p.stock} ${p.unit}
+          </span>
+        </button>
+      `).join('');
+    }
+
+    function renderPublicCatalog() {
+      const list = document.getElementById('publicCatalogList');
+      document.getElementById('catalogCountBadge').textContent = `${state.products.length} item`;
+
+      if (!state.products.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400">Belum ada produk.</p>`;
+        return;
+      }
+
+      list.innerHTML = state.products.map(p => `
+        <button type="button" onclick="openProductDetailModal('${p.id}')"
+          class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-red-400 hover:shadow-sm flex gap-3 items-center bg-white transition">
+          <div class="w-14 h-14 rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden shrink-0 border">
+            ${p.photoUrl
+              ? `<img src="${p.photoUrl}" class="w-full h-full object-cover" />`
+              : `<span class="text-[10px] font-bold text-slate-400">FOTO</span>`}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-xs text-slate-900 truncate">${p.name}</div>
+            <div class="text-xs font-bold text-emerald-700">${formatRupiah(p.price)} / ${p.unit}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">
+              Stok: <b class="${p.stock > 0 ? 'text-slate-800' : 'text-red-600'}">${p.stock} ${p.unit}</b> • Klik detail
+            </div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function openProductDetailModal(productId) {
+      const p = state.products.find(item => item.id === productId);
+      if (!p) return;
+      activeDetailProductId = p.id;
+
+      const query = (document.getElementById('searchCitizenInput').value || '').trim();
+      let quotaInfoHtml = `<p class="text-xs text-slate-500">Isi NIK/KK di tab <b>Cek Jatah</b> lalu klik "Cek Jatah Warga" untuk melihat sisa jatah warga tertentu.</p>`;
+
+      if (query) {
+        const used = getQuotaUsed(p, query);
+        const rem = Math.max(0, Number(p.maxQuota || 0) - used);
+        quotaInfoHtml = `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+            <div class="font-bold text-slate-800">Status Jatah untuk "${query}"</div>
+            <div>Terpakai periode ini: <b>${used} ${p.unit}</b></div>
+            <div>Sisa jatah: <b class="text-emerald-700">${rem} / ${p.maxQuota} ${p.unit}</b> (${p.quotaPeriod.toLowerCase()})</div>
+          </div>
+        `;
+      }
+
+      document.getElementById('productDetailBody').innerHTML = `
+        <div class="flex gap-3.5 items-center">
+          <div class="w-20 h-20 rounded-2xl bg-slate-100 border flex items-center justify-center overflow-hidden shrink-0">
+            ${p.photoUrl ? `<img src="${p.photoUrl}" class="w-full h-full object-cover" />` : `<span class="text-xs font-bold text-slate-400">NO FOTO</span>`}
+          </div>
+          <div>
+            <div class="font-bold text-base text-slate-900">${p.name}</div>
+            <div class="text-sm font-bold text-emerald-700">${formatRupiah(p.price)} / ${p.unit}</div>
+            <div class="text-xs text-slate-600 mt-1">Stok tersedia: <b class="${p.stock > 0 ? 'text-slate-900' : 'text-red-600'}">${p.stock} ${p.unit}</b></div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-red-50/70 border border-red-100 text-xs space-y-1 text-slate-800">
+          <div><b>Aturan Jatah:</b> Maksimal ${p.maxQuota} ${p.unit} per <b>${p.quotaBasis}</b></div>
+          <div><b>Periode Reset:</b> ${p.quotaPeriod === 'HARIAN' ? 'Harian (reset tiap hari)' : 'Mingguan (reset tiap Senin)'}</div>
+        </div>
+        ${quotaInfoHtml}
+      `;
+
+      const m = document.getElementById('productDetailModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeProductDetailModal() {
+      activeDetailProductId = null;
+      const m = document.getElementById('productDetailModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function jumpToQuotaCheckFromDetail() {
+      closeProductDetailModal();
+      openPemantauTab('jatah');
+      renderCitizenLookup();
+      document.getElementById('searchCitizenInput').focus();
+    }
+
+    function renderPublicTransactions() {
+      const list = document.getElementById('publicTxList');
+      if (!state.transactions.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400">Belum ada transaksi.</p>`;
+        return;
+      }
+      list.innerHTML = state.transactions.slice(0, 8).map(t => `
+        <div class="p-2.5 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-between text-xs">
+          <div>
+            <div class="font-bold text-slate-800">${t.buyerName || t.nikOrKK}</div>
+            <div class="text-[11px] text-slate-500">${t.productName} &times; ${t.qty} • <span class="font-mono">${t.nikOrKK}</span></div>
+          </div>
+          <div class="font-bold text-slate-900">${formatRupiah(t.totalPrice)}</div>
+        </div>
+      `).join('');
+    }
+
+    function openFamilyModal(familyId = null) {
+      tempFamilyDocName = '';
+      document.getElementById('familyDocLabel').textContent = '';
+      document.getElementById('memberRowsContainer').innerHTML = '';
+
+      if (familyId) {
+        const fam = state.families.find(f => f.id === familyId);
+        if (!fam) return;
+        document.getElementById('familyModalTitle').textContent = 'Edit Kartu Keluarga';
+        document.getElementById('editFamilyId').value = fam.id;
+        document.getElementById('familyNoKK').value = fam.noKK;
+        document.getElementById('familyHeadName').value = fam.headName;
+        tempFamilyDocName = fam.docName || '';
+        if (tempFamilyDocName) document.getElementById('familyDocLabel').textContent = `Berkas: ${tempFamilyDocName}`;
+
+        (fam.members || []).forEach(m => addMemberRow(m));
+      } else {
+        document.getElementById('familyModalTitle').textContent = 'Tambah Kartu Keluarga';
+        document.getElementById('editFamilyId').value = '';
+        document.getElementById('familyNoKK').value = '';
+        document.getElementById('familyHeadName').value = '';
+        addMemberRow();
+      }
+
+      const m = document.getElementById('familyModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeFamilyModal() {
+      const m = document.getElementById('familyModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function addMemberRow(member = null) {
+      const container = document.getElementById('memberRowsContainer');
+      const idx = container.children.length;
+      const row = document.createElement('div');
+      row.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2 member-row';
+      row.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-600">Anggota #${idx + 1}</span>
+          <button type="button" onclick="this.closest('.member-row').remove()" class="text-xs font-bold text-red-600">Hapus Baris</button>
+        </div>
+        <div class="flex gap-2">
+          <input type="text" inputmode="numeric" maxlength="16" required value="${member?.nik || ''}" placeholder="NIK (16 digit)"
+            class="member-nik flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+          <button type="button" onclick="openMemberLens(this)" class="px-2.5 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold shrink-0">
+            📷 Scan Lens
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input type="text" required value="${member?.name || ''}" placeholder="Nama Anggota"
+            class="member-name px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+          <input type="text" value="${member?.relation || 'Anggota'}" placeholder="Hubungan (Kepala / Istri / Anak)"
+            class="member-relation px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+        </div>
+        <div class="flex items-center justify-between text-[11px]">
+          <input type="file" accept="image/*,application/pdf" onchange="handleMemberDocChange(this)"
+            class="text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-white file:border file:font-semibold" />
+          <span class="member-doc-label text-emerald-700 truncate max-w-[140px]">${member?.docName ? '📄 ' + member.docName : ''}</span>
+        </div>
+      `;
+      container.appendChild(row);
+    }
+
+    function openMemberLens(btn) {
+      const rows = Array.from(document.querySelectorAll('#memberRowsContainer .member-row'));
+      const rowIndex = rows.indexOf(btn.closest('.member-row'));
+      openLensModal({ type: 'member', index: rowIndex });
+    }
+
+    function handleMemberDocChange(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const label = input.closest('.member-row').querySelector('.member-doc-label');
+      label.dataset.docName = file.name;
+      label.textContent = '📄 ' + file.name;
+    }
+
+    function handleFamilyDocUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      tempFamilyDocName = file.name;
+      document.getElementById('familyDocLabel').textContent = `Berkas: ${file.name}`;
+    }
+
+    async function handleSaveFamily(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editFamilyId').value;
+      const noKK = document.getElementById('familyNoKK').value.trim();
+      const headName = document.getElementById('familyHeadName').value.trim();
+
+      const members = Array.from(document.querySelectorAll('#memberRowsContainer .member-row')).map((row, i) => ({
+        id: `m-${Date.now()}-${i}`,
+        nik: row.querySelector('.member-nik').value.trim(),
+        name: row.querySelector('.member-name').value.trim(),
+        relation: row.querySelector('.member-relation').value.trim() || 'Anggota',
+        docName: row.querySelector('.member-doc-label').dataset.docName || row.querySelector('.member-doc-label').textContent.replace(/^📄\s*/, '') || ''
+      }));
+
+      const famData = {
+        id: editId || ('fam-' + Date.now()),
+        noKK,
+        headName,
+        docName: tempFamilyDocName,
+        members
+      };
+
+      if (editId) {
+        state.families = state.families.map(f => f.id === editId ? famData : f);
+      } else {
+        state.families.unshift(famData);
+      }
+
+      saveLocalState();
+      await syncRecordToSupabase('families', famData);
+      closeFamilyModal();
+      renderAll();
+      showToast('Data Kartu Keluarga tersimpan', 'success');
+    }
+
+    async function deleteFamily(familyId) {
+      const fam = state.families.find(f => f.id === familyId);
+      if (!fam) return;
+      if (!confirm(`Hapus data KK ${fam.noKK} (${fam.headName}) beserta seluruh anggota keluarganya?`)) return;
+
+      state.families = state.families.filter(f => f.id !== familyId);
+      saveLocalState();
+      await deleteRecordFromSupabase('families', familyId);
+      renderAll();
+      showToast('Data keluarga dihapus', 'success');
+    }
+
+    function renderAdminFamilies() {
+      const q = (document.getElementById('adminWargaSearch').value || '').trim().toLowerCase();
+      const container = document.getElementById('adminFamilyList');
+
+      const filtered = state.families.filter(f => {
+        if (!q) return true;
+        const inFam = (f.noKK || '').toLowerCase().includes(q) || (f.headName || '').toLowerCase().includes(q);
+        const inMembers = (f.members || []).some(m => (m.nik || '').toLowerCase().includes(q) || (m.name || '').toLowerCase().includes(q));
+        return inFam || inMembers;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-4 text-xs text-slate-400 border">Belum ada data keluarga.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(fam => {
+        const membersHtml = (fam.members || []).map(m => `
+          <div class="flex items-center justify-between py-1.5 border-t border-slate-100 text-xs">
+            <div>
+              <span class="font-semibold text-slate-800">${m.name}</span>
+              <span class="text-slate-400">• ${m.relation || 'Anggota'}</span>
+              <div class="font-mono text-[11px] text-slate-500">NIK: ${m.nik}</div>
+            </div>
+            <span class="text-[11px] text-slate-500">${m.docName ? '📎 ' + m.docName : 'Tanpa KTP'}</span>
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-sm text-slate-900">${fam.headName}</div>
+                <div class="text-xs font-mono text-slate-600">No. KK: ${fam.noKK}</div>
+                ${fam.docName ? `<div class="text-[11px] text-emerald-700 mt-0.5">📄 Berkas KK: ${fam.docName}</div>` : ''}
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button onclick="openFamilyModal('${fam.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+                  Edit
+                </button>
+                <button onclick="deleteFamily('${fam.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">
+                  Hapus KK
+                </button>
+              </div>
+            </div>
+            <div class="pt-1">${membersHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openProductModal(productId = null) {
+      const delBtn = document.getElementById('btnDeleteProductModal');
+      const photoPreview = document.getElementById('prodPhotoPreview');
+
+      if (productId) {
+        const p = state.products.find(item => item.id === productId);
+        if (!p) return;
+        document.getElementById('productModalTitle').textContent = 'Edit Produk';
+        document.getElementById('editProductId').value = p.id;
+        document.getElementById('prodName').value = p.name;
+        document.getElementById('prodPrice').value = p.price;
+        document.getElementById('prodStock').value = p.stock;
+        document.getElementById('prodUnit').value = p.unit;
+        document.getElementById('prodQuotaBasis').value = p.quotaBasis;
+        document.getElementById('prodQuotaPeriod').value = p.quotaPeriod;
+        document.getElementById('prodMaxQuota').value = p.maxQuota;
+        tempProductPhotoUrl = p.photoUrl || '';
+        delBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('productModalTitle').textContent = 'Tambah Produk';
+        document.getElementById('editProductId').value = '';
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodStock').value = '';
+        document.getElementById('prodUnit').value = 'sak';
+        document.getElementById('prodQuotaBasis').value = 'KK';
+        document.getElementById('prodQuotaPeriod').value = 'MINGGUAN';
+        document.getElementById('prodMaxQuota').value = '2';
+        tempProductPhotoUrl = '';
+        delBtn.classList.add('hidden');
+      }
+
+      if (tempProductPhotoUrl) {
+        photoPreview.src = tempProductPhotoUrl;
+        photoPreview.classList.remove('hidden');
+      } else {
+        photoPreview.classList.add('hidden');
+      }
+
+      const m = document.getElementById('productModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeProductModal() {
+      const m = document.getElementById('productModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function handleProductPhotoUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        tempProductPhotoUrl = reader.result;
+        const img = document.getElementById('prodPhotoPreview');
+        img.src = tempProductPhotoUrl;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function handleSaveProduct(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editProductId').value;
+      const prodData = {
+        id: editId || ('prd-' + Date.now()),
+        name: document.getElementById('prodName').value.trim(),
+        price: Number(document.getElementById('prodPrice').value || 0),
+        stock: Number(document.getElementById('prodStock').value || 0),
+        unit: document.getElementById('prodUnit').value.trim() || 'unit',
+        quotaBasis: document.getElementById('prodQuotaBasis').value,
+        quotaPeriod: document.getElementById('prodQuotaPeriod').value,
+        maxQuota: Number(document.getElementById('prodMaxQuota').value || 1),
+        photoUrl: tempProductPhotoUrl
+      };
+
+      if (editId) {
+        state.products = state.products.map(p => p.id === editId ? prodData : p);
+      } else {
+        state.products.unshift(prodData);
+      }
+
+      saveLocalState();
+      await syncRecordToSupabase('products', prodData);
+      closeProductModal();
+      renderAll();
+      showToast('Produk tersimpan', 'success');
+    }
+
+    async function deleteProductFromModal() {
+      const id = document.getElementById('editProductId').value;
+      if (!id) return;
+      await deleteProduct(id);
+      closeProductModal();
+    }
+
+    async function deleteProduct(productId) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+      if (!confirm(`Hapus produk "${prod.name}"?`)) return;
+
+      state.products = state.products.filter(p => p.id !== productId);
+      saveLocalState();
+      await deleteRecordFromSupabase('products', productId);
+      renderAll();
+      showToast('Produk dihapus', 'success');
+    }
+
+    function renderAdminProducts() {
+      const list = document.getElementById('adminProductList');
+      if (!state.products.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-4 text-xs text-slate-400 border">Belum ada produk.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.products.map(p => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-14 h-14 rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 border">
+              ${p.photoUrl ? `<img src="${p.photoUrl}" class="w-full h-full object-cover" />` : `<span class="text-[10px] font-bold text-slate-400">FOTO</span>`}
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-slate-900 truncate">${p.name}</div>
+              <div class="text-xs font-bold text-emerald-700">${formatRupiah(p.price)} / ${p.unit}</div>
+              <div class="text-[11px] text-slate-500">Stok: <b>${p.stock} ${p.unit}</b> • Jatah ${p.maxQuota} ${p.unit}/${p.quotaBasis} (${p.quotaPeriod.toLowerCase()})</div>
+            </div>
+          </div>
+          <div class="flex gap-1.5 shrink-0">
+            <button onclick="openProductModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">Edit</button>
+            <button onclick="deleteProduct('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function populateOpnameProductSelect() {
+      const sel = document.getElementById('opnameProductId');
+      sel.innerHTML = state.products.map(p => `<option value="${p.id}">${p.name} (Stok: ${p.stock} ${p.unit})</option>`).join('');
+    }
+
+    function handleOpnameFile(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      tempOpnameFileName = file.name;
+      document.getElementById('opnameFileName').textContent = `Lampiran: ${file.name}`;
+    }
+
+    async function handleAddOpname(e) {
+      e.preventDefault();
+      const prodId = document.getElementById('opnameProductId').value;
+      const qty = Number(document.getElementById('opnameQty').value || 0);
+      const expDate = document.getElementById('opnameExp').value;
+      const note = document.getElementById('opnameNote').value.trim();
+
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod || qty <= 0) return;
+
+      prod.stock = Number(prod.stock || 0) + qty;
+
+      const entry = {
+        id: 'opn-' + Date.now(),
+        productId: prod.id,
+        productName: prod.name,
+        qty,
+        expDate,
+        note,
+        docName: tempOpnameFileName,
+        createdAt: new Date().toISOString()
+      };
+
+      state.opnameHistory.unshift(entry);
+      tempOpnameFileName = '';
+      document.getElementById('opnameQty').value = '';
+      document.getElementById('opnameNote').value = '';
+      document.getElementById('opnameFileName').textContent = '';
+      document.getElementById('opnameFileInput').value = '';
+
+      saveLocalState();
+      await syncRecordToSupabase('products', prod);
+      await syncRecordToSupabase('opname_history', entry);
+      populateOpnameProductSelect();
+      renderAll();
+      showToast(`Stok ${prod.name} bertambah +${qty}`, 'success');
+    }
+
+    async function deleteOpnameHistory(opnameId) {
+      const item = state.opnameHistory.find(o => o.id === opnameId);
+      if (!item) return;
+      if (!confirm(`Hapus riwayat stock opname "${item.productName}" (+${item.qty})?`)) return;
+
+      state.opnameHistory = state.opnameHistory.filter(o => o.id !== opnameId);
+      saveLocalState();
+      await deleteRecordFromSupabase('opname_history', opnameId);
+      renderOpnameHistory();
+      showToast('Riwayat stock opname dihapus', 'success');
+    }
+
+    function renderOpnameHistory() {
+      const list = document.getElementById('opnameHistoryList');
+      if (!state.opnameHistory.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400">Belum ada riwayat stock opname.</p>`;
+        return;
+      }
+
+      list.innerHTML = state.opnameHistory.map(o => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-slate-900">${o.productName} <span class="text-emerald-700">(+${o.qty})</span></div>
+            <div class="text-[11px] text-slate-500">
+              ${new Date(o.createdAt).toLocaleDateString('id-ID')}
+              ${o.expDate ? ` • Exp: ${o.expDate}` : ''}
+              ${o.note ? ` • ${o.note}` : ''}
+              ${o.docName ? ` • 📎 ${o.docName}` : ''}
+            </div>
+          </div>
+          <button onclick="deleteOpnameHistory('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold shrink-0">
+            Hapus
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function exportCSV(kind) {
+      let rows = [];
+      let filename = `kdmp-kanoman-${kind}.csv`;
+
+      if (kind === 'warga') {
+        rows = [['No_KK', 'Kepala_Keluarga', 'NIK_Anggota', 'Nama_Anggota', 'Hubungan', 'Berkas_KK', 'Berkas_KTP']];
+        state.families.forEach(f => {
+          (f.members || []).forEach(m => {
+            rows.push([f.noKK, f.headName, m.nik, m.name, m.relation || '', f.docName || '', m.docName || '']);
+          });
+        });
+      } else if (kind === 'produk') {
+        rows = [['ID', 'Nama_Produk', 'Harga', 'Stok', 'Satuan', 'Basis_Jatah', 'Periode', 'Maks_Jatah']];
+        state.products.forEach(p => {
+          rows.push([p.id, p.name, p.price, p.stock, p.unit, p.quotaBasis, p.quotaPeriod, p.maxQuota]);
+        });
+      } else {
+        rows = [['ID', 'NIK_atau_KK', 'Nama_Pembeli', 'Produk', 'Qty', 'Total_Harga', 'Waktu']];
+        state.transactions.forEach(t => {
+          rows.push([t.id, t.nikOrKK, t.buyerName || '', t.productName, t.qty, t.totalPrice, t.createdAt]);
+        });
+      }
+
+      const csvContent = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Mengunduh ${filename}`, 'success');
+    }
+
+    function populateSettingsForm() {
+      document.getElementById('settingAppName').value = state.settings.appName || 'KDMP Kanoman';
+      document.getElementById('settingThemeColor').value = state.settings.themeColor || '#b91c1c';
+      document.getElementById('settingPinAdmin').value = state.settings.pinAdmin || '1234';
+      document.getElementById('settingPinPegawai').value = state.settings.pinPegawai || '5678';
+      document.getElementById('settingSupabaseUrl').value = state.settings.supabaseUrl || DEFAULT_SUPABASE_URL;
+      document.getElementById('settingSupabaseKey').value = state.settings.supabaseAnonKey || DEFAULT_SUPABASE_ANON_KEY;
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.settings.logoUrl = reader.result;
+        saveLocalState();
+        applyThemeAndHeader();
+        showToast('Logo diperbarui', 'success');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function handleSaveSettings(e) {
+      e.preventDefault();
+      state.settings.appName = document.getElementById('settingAppName').value.trim() || 'KDMP Kanoman';
+      state.settings.themeColor = document.getElementById('settingThemeColor').value || '#b91c1c';
+      state.settings.pinAdmin = document.getElementById('settingPinAdmin').value.trim() || '1234';
+      state.settings.pinPegawai = document.getElementById('settingPinPegawai').value.trim() || '5678';
+      state.settings.supabaseUrl = document.getElementById('settingSupabaseUrl').value.trim() || DEFAULT_SUPABASE_URL;
+      state.settings.supabaseAnonKey = document.getElementById('settingSupabaseKey').value.trim() || DEFAULT_SUPABASE_ANON_KEY;
+
+      saveLocalState();
+      applyThemeAndHeader();
+      await syncSettingsToSupabase();
+      showToast('Pengaturan & PIN tersimpan', 'success');
+    }
+
+    function openLensModal(target) {
+      lensTarget = target;
+      document.getElementById('lensExtractedNumber').value = '';
+      document.getElementById('lensCapturedImg').classList.add('hidden');
+      document.getElementById('lensPlaceholder').classList.remove('hidden');
+
+      const titleMap = {
+        lookup: 'Scan Lens Cek NIK / KK',
+        kk: 'Scan Lens Nomor KK (16 Digit)'
+      };
+      document.getElementById('lensTitle').textContent = typeof target === 'string'
+        ? (titleMap[target] || 'Scan Lens')
+        : 'Scan Lens NIK Anggota (16 Digit)';
+
+      const m = document.getElementById('lensModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeLensModal() {
+      stopCameraStream();
+      const m = document.getElementById('lensModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function startRearCamera() {
+      stopCameraStream();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Kamera tidak tersedia di perangkat/browser ini', 'error');
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        const video = document.getElementById('lensVideo');
+        video.srcObject = cameraStream;
+        video.classList.remove('hidden');
+        document.getElementById('lensPlaceholder').classList.add('hidden');
+      } catch (err) {
+        showToast('Izin kamera ditolak atau tidak didukung', 'error');
+      }
+    }
+
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      const video = document.getElementById('lensVideo');
+      video.srcObject = null;
+      video.classList.add('hidden');
+    }
+
+    function handleLensFile(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      stopCameraStream();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = document.getElementById('lensCapturedImg');
+        img.src = reader.result;
+        img.classList.remove('hidden');
+        document.getElementById('lensPlaceholder').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+
+      const digitsFromName = (file.name.match(/\d{16}/) || [])[0];
+      if (digitsFromName) {
+        document.getElementById('lensExtractedNumber').value = digitsFromName;
+      }
+      showToast('Foto dimuat ke Lens');
+    }
+
+    function applyLensNumber(digits, suggestedName = '') {
+      document.getElementById('lensExtractedNumber').value = digits;
+      if (suggestedName && lensTarget && typeof lensTarget === 'object' && lensTarget.type === 'member') {
+        const rows = document.querySelectorAll('#memberRowsContainer .member-row');
+        const row = rows[lensTarget.index];
+        if (row) {
+          const nameInput = row.querySelector('.member-name');
+          if (nameInput && !nameInput.value.trim()) nameInput.value = suggestedName;
+        }
+      }
+    }
+
+    function confirmLensValue() {
+      const raw = (document.getElementById('lensExtractedNumber').value || '').replace(/\D/g, '');
+      if (!raw) {
+        showToast('Masukkan atau pilih 16 digit angka NIK/KK', 'error');
+        return;
+      }
+
+      if (lensTarget === 'lookup') {
+        document.getElementById('searchCitizenInput').value = raw;
+        renderCitizenLookup();
+      } else if (lensTarget === 'kk') {
+        document.getElementById('familyNoKK').value = raw.slice(0, 16);
+      } else if (lensTarget && typeof lensTarget === 'object' && lensTarget.type === 'member') {
+        const rows = document.querySelectorAll('#memberRowsContainer .member-row');
+        const row = rows[lensTarget.index];
+        if (row) {
+          row.querySelector('.member-nik').value = raw.slice(0, 16);
+        }
+      }
+
+      closeLensModal();
+      showToast(`Angka ${raw.slice(0, 16)} diterapkan`, 'success');
+    }
+
+    async function reconnectSupabase() {
+      const url = document.getElementById('settingSupabaseUrl').value.trim();
+      const key = document.getElementById('settingSupabaseKey').value.trim();
+      state.settings.supabaseUrl = url || DEFAULT_SUPABASE_URL;
+      state.settings.supabaseAnonKey = key || DEFAULT_SUPABASE_ANON_KEY;
+      saveLocalState();
+      await initSupabaseSync(true);
+    }
+
+    async function initSupabaseSync(showFeedback = false) {
+      const supabaseUrl = state.settings.supabaseUrl || DEFAULT_SUPABASE_URL;
+      const supabaseAnonKey = state.settings.supabaseAnonKey || DEFAULT_SUPABASE_ANON_KEY;
+      const dot = document.getElementById('syncDot');
+      const statusText = document.getElementById('syncStatusText');
+
+      if (!supabaseUrl || !supabaseAnonKey || !window.supabase) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-300 inline-block';
+        statusText.textContent = 'APK Master • Mode Lokal';
+        if (showFeedback) showToast('Isi URL & Anon Key Supabase terlebih dahulu', 'error');
+        return;
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+        await pullLatestFromSupabaseIfConnected();
+
+        if (realtimeChannel) {
+          await supabaseClient.removeChannel(realtimeChannel);
+        }
+
+        realtimeChannel = supabaseClient
+          .channel('kdmp-kanoman-apk-sync')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, async () => {
+            await pullLatestFromSupabaseIfConnected();
+            applyThemeAndHeader();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'families' }, async () => {
+            await pullLatestFromSupabaseIfConnected();
+            renderAll();
+            document.getElementById('newKasirAlertText').textContent = 'Data warga/KK diperbarui di cloud.';
+            document.getElementById('newKasirAlert').classList.remove('hidden');
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
+            await pullLatestFromSupabaseIfConnected();
+            renderAll();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, async () => {
+            await pullLatestFromSupabaseIfConnected();
+            renderAll();
+            document.getElementById('newKasirAlertText').textContent = 'Transaksi baru masuk dari Kasir.';
+            document.getElementById('newKasirAlert').classList.remove('hidden');
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'opname_history' }, async () => {
+            await pullLatestFromSupabaseIfConnected();
+            renderAll();
+          })
+          .subscribe();
+
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-300 inline-block';
+        statusText.textContent = 'APK Master • Supabase Realtime Aktif';
+        if (showFeedback) showToast('Terhubung ke Supabase Realtime', 'success');
+      } catch (err) {
+        dot.className = 'w-2 h-2 rounded-full bg-red-300 inline-block';
+        statusText.textContent = 'APK Master • Gagal Koneksi Supabase';
+        if (showFeedback) showToast('Gagal terhubung ke Supabase', 'error');
+      }
+    }
+
+    async function pullLatestFromSupabaseIfConnected() {
+      if (!supabaseClient) return;
+      try {
+        const [setRes, famRes, prdRes, trxRes, opnRes] = await Promise.all([
+          supabaseClient.from('settings').select('*').eq('id', 1).maybeSingle(),
+          supabaseClient.from('families').select('*'),
+          supabaseClient.from('products').select('*'),
+          supabaseClient.from('transactions').select('*'),
+          supabaseClient.from('opname_history').select('*')
+        ]);
+
+        if (setRes.data) {
+          state.settings = {
+            ...state.settings,
+            appName: setRes.data.app_name ?? state.settings.appName,
+            logoUrl: setRes.data.logo_url ?? state.settings.logoUrl,
+            themeColor: setRes.data.theme_color ?? state.settings.themeColor,
+            pinAdmin: setRes.data.pin_admin ?? state.settings.pinAdmin,
+            pinPegawai: setRes.data.pin_pegawai ?? state.settings.pinPegawai
+          };
+        }
+        if (Array.isArray(famRes.data) && famRes.data.length) {
+          state.families = famRes.data.map(r => r.payload || r);
+        }
+        if (Array.isArray(prdRes.data) && prdRes.data.length) {
+          state.products = prdRes.data.map(r => r.payload || r);
+        }
+        if (Array.isArray(trxRes.data) && trxRes.data.length) {
+          state.transactions = trxRes.data.map(r => r.payload || r);
+        }
+        if (Array.isArray(opnRes.data) && opnRes.data.length) {
+          state.opnameHistory = opnRes.data.map(r => r.payload || r);
+        }
+        saveLocalState();
+      } catch {}
+    }
+
+    async function syncSettingsToSupabase() {
+      if (!supabaseClient) return;
+      try {
+        await supabaseClient.from('settings').upsert({
+          id: 1,
+          app_name: state.settings.appName,
+          logo_url: state.settings.logoUrl,
+          theme_color: state.settings.themeColor,
+          pin_admin: state.settings.pinAdmin,
+          pin_pegawai: state.settings.pinPegawai,
+          updated_at: new Date().toISOString()
+        });
+      } catch {}
+    }
+
+    async function syncRecordToSupabase(table, record) {
+      if (!supabaseClient) return;
+      try {
+        await supabaseClient.from(table).upsert({ id: record.id, payload: record, updated_at: new Date().toISOString() });
+      } catch {}
+    }
+
+    async function deleteRecordFromSupabase(table, id) {
+      if (!supabaseClient) return;
+      try {
+        await supabaseClient.from(table).delete().eq('id', id);
+      } catch {}
+    }
+
+    function renderAll() {
+      renderCitizenLookup();
+      renderQuickCatalogPreview();
+      renderPublicCatalog();
+      renderPublicTransactions();
+      renderAdminFamilies();
+      renderAdminProducts();
+      renderOpnameHistory();
+    }
+
+    applyThemeAndHeader();
+    openPemantauTab(currentPemantauTab);
+    renderAll();
+    initSupabaseSync(false);
+  </script>
+</body>
+</html>
