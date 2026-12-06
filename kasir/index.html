@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KDMP Kanoman — Web Kasir Pegawai</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #b91c1c;
+      --primary-dark: #991b1b;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bg-brand { background-color: var(--primary); }
+    .bg-brand-dark { background-color: var(--primary-dark); }
+    .text-brand { color: var(--primary); }
+    .border-brand { border-color: var(--primary); }
+
+    @keyframes scanLaser {
+      0% { top: 10%; }
+      50% { top: 86%; }
+      100% { top: 10%; }
+    }
+    .laser-line {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #ef4444, #ffffff, #ef4444, transparent);
+      box-shadow: 0 0 12px #ef4444;
+      animation: scanLaser 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+
+  <header class="bg-brand text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="headerLogoBox" class="w-10 h-10 rounded-xl bg-white text-brand font-extrabold flex items-center justify-center overflow-hidden shrink-0 shadow">
+          <span id="headerLogoText">KD</span>
+          <img id="headerLogoImg" src="" alt="Logo" class="w-full h-full object-cover hidden" />
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerAppName" class="font-bold text-base leading-tight truncate">KDMP Kanoman</h1>
+          <div class="flex items-center gap-1.5 text-[11px] text-red-100 mt-0.5">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span>
+            <span id="syncStatusText">Web Kasir Pegawai • Connecting...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-white text-brand shadow-sm">
+          PEGAWAI
+        </span>
+        <button id="btnLockKasir" onclick="handleKasirLockClick()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-black/25 hover:bg-black/35 border border-white/25 transition">
+          Kunci
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[92%]">
+    <div id="toastInner" class="px-4 py-2.5 rounded-xl shadow-lg text-white text-xs font-semibold text-center bg-slate-900"></div>
+  </div>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+    <div class="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 grid grid-cols-2 gap-1.5 text-xs font-bold">
+      <button id="kasirTabBtn-transaksi" onclick="openKasirTab('transaksi')" class="kasir-tab-btn py-2.5 px-3 rounded-xl bg-brand text-white">
+        Input Transaksi
+      </button>
+      <button id="kasirTabBtn-cek" onclick="openKasirTab('cek')" class="kasir-tab-btn py-2.5 px-3 rounded-xl text-slate-600">
+        Cek Jatah & Stok
+      </button>
+    </div>
+
+    <section id="kasirTab-transaksi" class="kasir-panel space-y-4">
+      <form onsubmit="handleSubmitTransaction(event)" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2.5">
+          <div>
+            <h2 class="font-bold text-sm text-slate-900">Transaksi Kasir Warga</h2>
+            <p class="text-[11px] text-slate-500">NIK/KK baru otomatis masuk ke data warga & tersinkron ke APK Admin</p>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-red-50 text-brand text-[11px] font-bold">Auto-Sync</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">NIK (16 Digit) atau Nomor KK</label>
+          <div class="flex gap-2">
+            <input id="txNikOrKK" oninput="onCitizenInputChange()" type="text" inputmode="numeric" maxlength="16" required
+              placeholder="Masukkan 16 digit NIK atau No. KK..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:border-red-500" />
+            <button type="button" onclick="openLensModal('tx')" class="px-3.5 py-2.5 rounded-xl bg-brand text-white text-xs font-bold flex items-center gap-1.5 shrink-0">
+              <span>📷</span>
+              <span>Scan Lens</span>
+            </button>
+          </div>
+          <div id="txCitizenStatus" class="mt-1.5 text-xs"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pembeli / Warga</label>
+            <input id="txBuyerName" type="text" required placeholder="Nama lengkap warga"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-red-500" />
+          </div>
+          <div id="newFamilyKKBox" class="hidden">
+            <label class="block text-xs font-semibold text-amber-800 mb-1">No. KK Baru (Opsional jika input NIK)</label>
+            <div class="flex gap-1.5">
+              <input id="txNewKK" type="text" inputmode="numeric" maxlength="16" placeholder="16 digit No. KK"
+                class="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-sm font-mono" />
+              <button type="button" onclick="openLensModal('newkk')" class="px-2.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold shrink-0">
+                📷
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Barang</label>
+            <select id="txProductId" onchange="updateQuotaAndTotalPreview()" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah</label>
+            <input id="txQty" oninput="updateQuotaAndTotalPreview()" type="number" min="1" value="1" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div id="txQuotaBox" class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs"></div>
+
+        <button id="btnSubmitTx" type="submit" class="w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-bold shadow-sm transition">
+          Catat Transaksi & Potong Stok
+        </button>
+      </form>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-slate-800">Transaksi Terbaru</h3>
+          <span id="txCountBadge" class="text-xs font-semibold text-slate-500">0 transaksi</span>
+        </div>
+        <div id="kasirRecentTxList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <section id="kasirTab-cek" class="kasir-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <h2 class="font-bold text-sm text-slate-800">Cek Jatah Warga</h2>
+        <div class="flex gap-2">
+          <input id="lookupInput" oninput="renderLookupResult()" type="text" placeholder="Cari NIK, No. KK, atau Nama..."
+            class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <button type="button" onclick="openLensModal('lookup')" class="px-3.5 py-2.5 rounded-xl bg-brand text-white text-xs font-bold shrink-0">
+            📷 Scan Lens
+          </button>
+        </div>
+        <div id="lookupResultBox" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <h2 class="font-bold text-sm text-slate-800">Daftar Stok Barang Aktif</h2>
+        <div id="kasirStockList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="pegawaiPinModal" class="fixed inset-0 z-50 bg-black/65 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">Akses Kasir Pegawai</h3>
+        <button onclick="closePegawaiPinModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500">Masukkan PIN Pegawai aktif untuk membuka layar kasir.</p>
+      <form onsubmit="submitPegawaiPin(event)" class="space-y-3">
+        <input id="pegawaiPinInput" type="password" inputmode="numeric" maxlength="10" required placeholder="Masukkan PIN Pegawai"
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-lg font-mono tracking-widest focus:outline-none focus:border-red-500" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-sm font-bold">
+          Buka Kasir
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="lensModal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4">
+    <div class="bg-slate-950 text-white rounded-2xl max-w-md w-full p-4 space-y-3 border border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="lensTitle" class="font-bold text-sm">Scan Lens NIK / Nomor KK</h3>
+          <p class="text-[11px] text-slate-400">Gunakan kamera belakang atau unggah foto dokumen</p>
+        </div>
+        <button onclick="closeLensModal()" class="text-slate-300 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+
+      <div class="relative h-52 rounded-xl overflow-hidden bg-slate-900 border border-slate-700 flex items-center justify-center">
+        <video id="lensVideo" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+        <img id="lensCapturedImg" src="" alt="Scanned" class="w-full h-full object-cover hidden" />
+        <div id="lensPlaceholder" class="text-center px-4 space-y-1">
+          <div class="text-2xl">🔍</div>
+          <p class="text-xs text-slate-300">Kamera / Lens Scanner Aktif</p>
+          <p class="text-[11px] text-slate-500">Bisa pakai kamera belakang atau pilih foto KTP/KK</p>
+        </div>
+        <div class="pointer-events-none absolute inset-6 border-2 border-red-400/80 rounded-xl"></div>
+        <div class="pointer-events-none laser-line"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="startRearCamera()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">
+          Kamera Belakang
+        </button>
+        <label class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-center cursor-pointer">
+          Upload Foto / Dokumen
+          <input type="file" accept="image/*" onchange="handleLensFile(event)" class="hidden" />
+        </label>
+      </div>
+
+      <div class="space-y-1.5 pt-1">
+        <div class="text-[11px] text-slate-400">Uji Cepat NIK / KK Kanoman:</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="applyLensSample('3203015305960001', 'Enok Rohayani Jihad')" class="px-2.5 py-1 rounded-lg bg-red-600/20 border border-red-500/40 text-red-200 text-[11px] font-mono">
+            NIK: 3203015305960001
+          </button>
+          <button type="button" onclick="applyLensSample('3203017708990009', 'Rina Marlina')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-200 text-[11px] font-mono">
+            NIK Baru: 3203017708990009
+          </button>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <input id="lensExtractedNumber" type="text" inputmode="numeric" maxlength="20" placeholder="Hasil baca 16 digit NIK/KK..."
+          class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-mono" />
+        <button type="button" onclick="confirmLensValue()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+          Pakai Angka
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHARED_STORAGE_KEY = 'kdmp_kanoman_apk_v1';
+    const DEFAULT_SUPABASE_URL = 'https://eeyzicptqjuvrcumkjxr.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_ozJDqxq7_iu_mgfpnChQFQ_Rf59-Vkv';
+
+    const DEFAULT_DATA = {
+      settings: {
+        appName: 'KDMP Kanoman',
+        logoUrl: '',
+        themeColor: '#b91c1c',
+        pinAdmin: '1234',
+        pinPegawai: '5678',
+        supabaseUrl: DEFAULT_SUPABASE_URL,
+        supabaseAnonKey: DEFAULT_SUPABASE_ANON_KEY
+      },
+      families: [
+        {
+          id: 'fam-1',
+          noKK: '3203010305960001',
+          headName: 'Enok Rohayani Jihad',
+          docName: 'kk_kanoman_01.jpg',
+          members: [
+            { id: 'm-1', nik: '3203015305960001', name: 'Enok Rohayani Jihad', relation: 'Kepala Keluarga', docName: 'ktp_kanoman_01.jpg' },
+            { id: 'm-2', nik: '3203011202880002', name: 'Ahmad Hidayat', relation: 'Anggota Keluarga', docName: 'ktp_kanoman_02.jpg' }
+          ]
+        },
+        {
+          id: 'fam-2',
+          noKK: '3203011202200005',
+          headName: 'Siti Rahmawati',
+          docName: 'kk_kanoman_02.jpg',
+          members: [
+            { id: 'm-3', nik: '3203015305960005', name: 'Siti Rahmawati', relation: 'Kepala Keluarga', docName: 'ktp_kanoman_05.jpg' }
+          ]
+        }
+      ],
+      products: [
+        { id: 'prd-1', name: 'Beras SPHP Subsidi 5kg', price: 54000, stock: 120, unit: 'sak', quotaBasis: 'KK', quotaPeriod: 'MINGGUAN', maxQuota: 2, photoUrl: '' },
+        { id: 'prd-2', name: 'Minyakita 1 Liter', price: 14000, stock: 85, unit: 'botol', quotaBasis: 'NIK', quotaPeriod: 'MINGGUAN', maxQuota: 2, photoUrl: '' },
+        { id: 'prd-3', name: 'Gula Pasir Konsumsi 1kg', price: 16000, stock: 60, unit: 'kg', quotaBasis: 'NIK', quotaPeriod: 'HARIAN', maxQuota: 1, photoUrl: '' }
+      ],
+      opnameHistory: [],
+      transactions: [
+        { id: 'trx-1', nikOrKK: '3203015305960001', buyerName: 'Enok Rohayani Jihad', productId: 'prd-2', productName: 'Minyakita 1 Liter', qty: 1, totalPrice: 14000, createdAt: new Date().toISOString() }
+      ]
+    };
+
+    let state = loadSharedState();
+    let isKasirUnlocked = true;
+    let lensTarget = null;
+    let lensSuggestedName = '';
+    let cameraStream = null;
+    let supabaseClient = null;
+    let realtimeChannel = null;
+
+    function loadSharedState() {
+      try {
+        const raw = localStorage.getItem(SHARED_STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_DATA);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_DATA),
+          ...parsed,
+          settings: {
+            ...structuredClone(DEFAULT_DATA.settings),
+            ...(parsed.settings || {}),
+            supabaseUrl: DEFAULT_SUPABASE_URL,
+            supabaseAnonKey: DEFAULT_SUPABASE_ANON_KEY
+          }
+        };
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function saveSharedState() {
+      localStorage.setItem(SHARED_STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      inner.textContent = msg;
+      inner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-white text-xs font-semibold text-center ' + (
+        type === 'error' ? 'bg-red-700' : type === 'success' ? 'bg-emerald-700' : 'bg-slate-900'
+      );
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
+    }
+
+    function applyHeaderAndTheme() {
+      const color = state.settings.themeColor || '#b91c1c';
+      document.documentElement.style.setProperty('--primary', color);
+      document.documentElement.style.setProperty('--primary-dark', color);
+
+      document.title = `${state.settings.appName || 'KDMP Kanoman'} — Web Kasir Pegawai`;
+      document.getElementById('headerAppName').textContent = state.settings.appName || 'KDMP Kanoman';
+
+      const img = document.getElementById('headerLogoImg');
+      const txt = document.getElementById('headerLogoText');
+      if (state.settings.logoUrl) {
+        img.src = state.settings.logoUrl;
+        img.classList.remove('hidden');
+        txt.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        txt.classList.remove('hidden');
+      }
+    }
+
+    function handleKasirLockClick() {
+      if (isKasirUnlocked) {
+        isKasirUnlocked = false;
+        openPegawaiPinModal();
+      } else {
+        openPegawaiPinModal();
+      }
+    }
+
+    function openPegawaiPinModal() {
+      document.getElementById('pegawaiPinInput').value = '';
+      const m = document.getElementById('pegawaiPinModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => document.getElementById('pegawaiPinInput').focus(), 100);
+    }
+
+    function closePegawaiPinModal() {
+      const m = document.getElementById('pegawaiPinModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function submitPegawaiPin(e) {
+      e.preventDefault();
+      await pullFromSupabase();
+      const entered = document.getElementById('pegawaiPinInput').value.trim();
+      const activePin = String(state.settings.pinPegawai || '5678');
+      if (entered === activePin) {
+        isKasirUnlocked = true;
+        closePegawaiPinModal();
+        showToast('Kasir terbuka', 'success');
+      } else {
+        showToast('PIN Pegawai salah', 'error');
+      }
+    }
+
+    function openKasirTab(tabName) {
+      document.querySelectorAll('.kasir-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.kasir-tab-btn').forEach(b => {
+        b.className = 'kasir-tab-btn py-2.5 px-3 rounded-xl text-slate-600';
+      });
+      document.getElementById('kasirTab-' + tabName).classList.remove('hidden');
+      document.getElementById('kasirTabBtn-' + tabName).className = 'kasir-tab-btn py-2.5 px-3 rounded-xl bg-brand text-white';
+    }
+
+    function formatRupiah(n) {
+      return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    }
+
+    function findCitizenByCode(code) {
+      const clean = (code || '').trim();
+      if (!clean) return null;
+
+      for (const fam of state.families) {
+        if (fam.noKK === clean) {
+          const primaryMember = (fam.members && fam.members[0]) || null;
+          return {
+            registered: true,
+            fam,
+            member: primaryMember,
+            displayName: primaryMember?.name || fam.headName || 'Warga'
+          };
+        }
+        const foundMember = (fam.members || []).find(m => m.nik === clean);
+        if (foundMember) {
+          return {
+            registered: true,
+            fam,
+            member: foundMember,
+            displayName: foundMember.name
+          };
+        }
+      }
+      return { registered: false };
+    }
+
+    function onCitizenInputChange() {
+      const code = document.getElementById('txNikOrKK').value.trim();
+      const statusEl = document.getElementById('txCitizenStatus');
+      const newKKBox = document.getElementById('newFamilyKKBox');
+      const nameInput = document.getElementById('txBuyerName');
+
+      if (!code) {
+        statusEl.innerHTML = '';
+        newKKBox.classList.add('hidden');
+        updateQuotaAndTotalPreview();
+        return;
+      }
+
+      const info = findCitizenByCode(code);
+      if (info.registered) {
+        statusEl.innerHTML = `<span class="text-emerald-700 font-semibold">Terdaftar: ${info.displayName} (KK: ${info.fam.noKK})</span>`;
+        newKKBox.classList.add('hidden');
+        if (!nameInput.value.trim()) {
+          nameInput.value = info.displayName;
+        }
+      } else {
+        statusEl.innerHTML = `<span class="text-amber-700 font-semibold">NIK/KK belum terdaftar — akan otomatis masuk ke Master Warga saat transaksi disimpan.</span>`;
+        newKKBox.classList.remove('hidden');
+      }
+
+      updateQuotaAndTotalPreview();
+    }
+
+    function getQuotaUsed(product, nikOrKK) {
+      const now = new Date();
+      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const dayOfWeek = now.getDay();
+      const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday);
+      const cutoff = product.quotaPeriod === 'HARIAN' ? startOfDay : startOfWeek;
+
+      let relatedIds = new Set([nikOrKK]);
+      if (product.quotaBasis === 'KK') {
+        const famByKK = state.families.find(f => f.noKK === nikOrKK);
+        const famByMember = state.families.find(f => (f.members || []).some(m => m.nik === nikOrKK));
+        const targetFam = famByKK || famByMember;
+        if (targetFam) {
+          relatedIds.add(targetFam.noKK);
+          (targetFam.members || []).forEach(m => relatedIds.add(m.nik));
+        }
+      }
+
+      return state.transactions
+        .filter(t => t.productId === product.id && relatedIds.has(t.nikOrKK) && new Date(t.createdAt) >= cutoff)
+        .reduce((sum, t) => sum + Number(t.qty || 0), 0);
+    }
+
+    function populateProductDropdown() {
+      const sel = document.getElementById('txProductId');
+      const currentVal = sel.value;
+      sel.innerHTML = state.products.map(p =>
+        `<option value="${p.id}">${p.name} — ${formatRupiah(p.price)}/${p.unit} (Stok: ${p.stock})</option>`
+      ).join('');
+      if (currentVal && state.products.some(p => p.id === currentVal)) {
+        sel.value = currentVal;
+      }
+      updateQuotaAndTotalPreview();
+    }
+
+    function updateQuotaAndTotalPreview() {
+      const box = document.getElementById('txQuotaBox');
+      const btn = document.getElementById('btnSubmitTx');
+      const prodId = document.getElementById('txProductId').value;
+      const qty = Math.max(1, Number(document.getElementById('txQty').value || 1));
+      const nikOrKK = document.getElementById('txNikOrKK').value.trim();
+
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) {
+        box.innerHTML = `<span class="text-slate-500">Belum ada produk tersedia.</span>`;
+        btn.disabled = true;
+        return;
+      }
+
+      const used = nikOrKK ? getQuotaUsed(prod, nikOrKK) : 0;
+      const remaining = Math.max(0, Number(prod.maxQuota || 0) - used);
+      const total = Number(prod.price || 0) * qty;
+
+      let warning = '';
+      let blocked = false;
+      if (qty > Number(prod.stock || 0)) {
+        warning = `<div class="text-red-700 font-bold">Stok tidak cukup (tersedia ${prod.stock} ${prod.unit}).</div>`;
+        blocked = true;
+      } else if (nikOrKK && qty > remaining) {
+        warning = `<div class="text-red-700 font-bold">Melebihi sisa jatah (${remaining} ${prod.unit} tersisa per ${prod.quotaBasis} / ${prod.quotaPeriod.toLowerCase()}).</div>`;
+        blocked = true;
+      }
+
+      btn.disabled = blocked;
+      btn.className = blocked
+        ? 'w-full py-3 rounded-xl bg-slate-300 text-slate-500 text-sm font-bold cursor-not-allowed'
+        : 'w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-bold shadow-sm transition';
+
+      box.innerHTML = `
+        <div class="flex justify-between">
+          <span class="text-slate-600">Aturan Jatah (${prod.quotaBasis} • ${prod.quotaPeriod.toLowerCase()}):</span>
+          <span class="font-bold text-slate-800">${nikOrKK ? `Sisa ${remaining}/${prod.maxQuota} ${prod.unit}` : `Maks ${prod.maxQuota} ${prod.unit}`}</span>
+        </div>
+        <div class="flex justify-between text-sm pt-1 border-t border-slate-200">
+          <span class="font-bold text-slate-800">Total Bayar:</span>
+          <span class="font-extrabold text-emerald-700">${formatRupiah(total)}</span>
+        </div>
+        ${warning}
+      `;
+    }
+
+    function ensureCitizenExistsForTransaction(nikOrKK, buyerName, optionalKK) {
+      const info = findCitizenByCode(nikOrKK);
+      if (info && info.registered) return null;
+
+      const cleanCode = nikOrKK.trim();
+      const kkToUse = (optionalKK || '').trim() || (cleanCode.length === 16 ? cleanCode : `KK-${Date.now().toString().slice(-12)}`);
+      const nikToUse = cleanCode.length === 16 ? cleanCode : `NIK-${Date.now().toString().slice(-12)}`;
+
+      let targetFam = state.families.find(f => f.noKK === kkToUse);
+      if (!targetFam) {
+        targetFam = {
+          id: 'fam-' + Date.now(),
+          noKK: kkToUse,
+          headName: buyerName.trim(),
+          docName: '',
+          members: [
+            {
+              id: 'm-' + Date.now(),
+              nik: nikToUse,
+              name: buyerName.trim(),
+              relation: 'Warga Baru (Kasir)',
+              docName: ''
+            }
+          ]
+        };
+        state.families.unshift(targetFam);
+      } else {
+        targetFam.members = targetFam.members || [];
+        if (!targetFam.members.some(m => m.nik === nikToUse)) {
+          targetFam.members.push({
+            id: 'm-' + Date.now(),
+            nik: nikToUse,
+            name: buyerName.trim(),
+            relation: 'Anggota Baru (Kasir)',
+            docName: ''
+          });
+        }
+      }
+      return targetFam;
+    }
+
+    async function handleSubmitTransaction(e) {
+      e.preventDefault();
+      if (!isKasirUnlocked) {
+        openPegawaiPinModal();
+        return;
+      }
+
+      const nikOrKK = document.getElementById('txNikOrKK').value.trim();
+      const buyerName = document.getElementById('txBuyerName').value.trim();
+      const optionalKK = document.getElementById('txNewKK').value.trim();
+      const prodId = document.getElementById('txProductId').value;
+      const qty = Math.max(1, Number(document.getElementById('txQty').value || 1));
+
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const used = getQuotaUsed(prod, nikOrKK);
+      const remaining = Math.max(0, Number(prod.maxQuota || 0) - used);
+
+      if (qty > Number(prod.stock || 0)) {
+        showToast('Stok barang tidak mencukupi', 'error');
+        return;
+      }
+      if (qty > remaining) {
+        showToast('Sisa jatah warga tidak mencukupi', 'error');
+        return;
+      }
+
+      const createdFam = ensureCitizenExistsForTransaction(nikOrKK, buyerName, optionalKK);
+      prod.stock = Math.max(0, Number(prod.stock || 0) - qty);
+
+      const tx = {
+        id: 'trx-' + Date.now(),
+        nikOrKK,
+        buyerName,
+        productId: prod.id,
+        productName: prod.name,
+        qty,
+        totalPrice: Number(prod.price || 0) * qty,
+        createdAt: new Date().toISOString()
+      };
+
+      state.transactions.unshift(tx);
+      saveSharedState();
+
+      if (createdFam) {
+        await pushRecordToSupabase('families', createdFam);
+      }
+      await pushRecordToSupabase('products', prod);
+      await pushRecordToSupabase('transactions', tx);
+
+      document.getElementById('txNikOrKK').value = '';
+      document.getElementById('txBuyerName').value = '';
+      document.getElementById('txNewKK').value = '';
+      document.getElementById('newFamilyKKBox').classList.add('hidden');
+      document.getElementById('txCitizenStatus').innerHTML = '';
+      document.getElementById('txQty').value = '1';
+
+      renderAll();
+      showToast(
+        createdFam ? 'Transaksi tersimpan & NIK/KK baru masuk ke Data Warga' : 'Transaksi tersimpan & stok terpotong',
+        'success'
+      );
+    }
+
+    function renderRecentTransactions() {
+      const list = document.getElementById('kasirRecentTxList');
+      document.getElementById('txCountBadge').textContent = `${state.transactions.length} transaksi`;
+      if (!state.transactions.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400">Belum ada transaksi.</p>`;
+        return;
+      }
+      list.innerHTML = state.transactions.slice(0, 8).map(t => `
+        <div class="p-2.5 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-between text-xs">
+          <div>
+            <div class="font-bold text-slate-800">${t.buyerName}</div>
+            <div class="text-[11px] text-slate-500">${t.productName} &times; ${t.qty} • <span class="font-mono">${t.nikOrKK}</span></div>
+          </div>
+          <div class="font-bold text-slate-900">${formatRupiah(t.totalPrice)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderLookupResult() {
+      const q = (document.getElementById('lookupInput').value || '').trim().toLowerCase();
+      const box = document.getElementById('lookupResultBox');
+      if (!q) {
+        box.innerHTML = `<p class="text-xs text-slate-400">Ketik NIK, No. KK, atau Nama untuk mengecek sisa jatah.</p>`;
+        return;
+      }
+
+      const matches = [];
+      state.families.forEach(fam => {
+        const kkMatch = (fam.noKK || '').toLowerCase().includes(q) || (fam.headName || '').toLowerCase().includes(q);
+        (fam.members || []).forEach(m => {
+          if (kkMatch || (m.nik || '').toLowerCase().includes(q) || (m.name || '').toLowerCase().includes(q)) {
+            matches.push({ fam, member: m });
+          }
+        });
+      });
+
+      if (!matches.length) {
+        box.innerHTML = `<div class="p-3 rounded-xl bg-slate-50 text-xs text-slate-500">Belum terdaftar di master warga.</div>`;
+        return;
+      }
+
+      box.innerHTML = matches.slice(0, 5).map(({ fam, member }) => {
+        const pills = state.products.map(p => {
+          const key = p.quotaBasis === 'KK' ? fam.noKK : member.nik;
+          const used = getQuotaUsed(p, key);
+          const rem = Math.max(0, Number(p.maxQuota || 0) - used);
+          return `<span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-[11px] mr-1 mb-1">
+            ${p.name}: <b>${rem}/${p.maxQuota}</b> ${p.unit}
+          </span>`;
+        }).join('');
+
+        return `
+          <div class="p-3 rounded-xl border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-900">${member.name}</span>
+              <button type="button" onclick="quickFillTx('${member.nik}', '${member.name.replace(/'/g, "\\'")}')" class="text-brand font-bold hover:underline">
+                Pakai ke Kasir →
+              </button>
+            </div>
+            <div class="text-[11px] font-mono text-slate-500">NIK: ${member.nik} • KK: ${fam.noKK}</div>
+            <div>${pills}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function quickFillTx(nik, name) {
+      openKasirTab('transaksi');
+      document.getElementById('txNikOrKK').value = nik;
+      document.getElementById('txBuyerName').value = name;
+      onCitizenInputChange();
+    }
+
+    function renderKasirStockList() {
+      const box = document.getElementById('kasirStockList');
+      if (!state.products.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada produk.</p>`;
+        return;
+      }
+      box.innerHTML = state.products.map(p => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between text-xs">
+          <div>
+            <div class="font-bold text-slate-900">${p.name}</div>
+            <div class="text-[11px] text-slate-500">${formatRupiah(p.price)}/${p.unit} • Maks ${p.maxQuota}/${p.quotaBasis}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg font-bold ${p.stock > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">
+            ${p.stock} ${p.unit}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function openLensModal(target) {
+      lensTarget = target;
+      lensSuggestedName = '';
+      document.getElementById('lensExtractedNumber').value = '';
+      document.getElementById('lensCapturedImg').classList.add('hidden');
+      document.getElementById('lensPlaceholder').classList.remove('hidden');
+      const m = document.getElementById('lensModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeLensModal() {
+      stopCameraStream();
+      const m = document.getElementById('lensModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function startRearCamera() {
+      stopCameraStream();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Kamera tidak tersedia di perangkat ini', 'error');
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        const v = document.getElementById('lensVideo');
+        v.srcObject = cameraStream;
+        v.classList.remove('hidden');
+        document.getElementById('lensPlaceholder').classList.add('hidden');
+      } catch {
+        showToast('Izin kamera ditolak atau tidak tersedia', 'error');
+      }
+    }
+
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      const v = document.getElementById('lensVideo');
+      v.srcObject = null;
+      v.classList.add('hidden');
+    }
+
+    function handleLensFile(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      stopCameraStream();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = document.getElementById('lensCapturedImg');
+        img.src = reader.result;
+        img.classList.remove('hidden');
+        document.getElementById('lensPlaceholder').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+
+      const m = file.name.match(/\d{16}/);
+      if (m) document.getElementById('lensExtractedNumber').value = m[0];
+    }
+
+    function applyLensSample(digits, name = '') {
+      document.getElementById('lensExtractedNumber').value = digits;
+      lensSuggestedName = name;
+    }
+
+    function confirmLensValue() {
+      const digits = (document.getElementById('lensExtractedNumber').value || '').replace(/\D/g, '').slice(0, 16);
+      if (!digits) {
+        showToast('Masukkan atau pilih angka NIK/KK', 'error');
+        return;
+      }
+
+      if (lensTarget === 'tx') {
+        document.getElementById('txNikOrKK').value = digits;
+        if (lensSuggestedName && !document.getElementById('txBuyerName').value.trim()) {
+          document.getElementById('txBuyerName').value = lensSuggestedName;
+        }
+        onCitizenInputChange();
+      } else if (lensTarget === 'newkk') {
+        document.getElementById('txNewKK').value = digits;
+      } else if (lensTarget === 'lookup') {
+        document.getElementById('lookupInput').value = digits;
+        renderLookupResult();
+      }
+
+      closeLensModal();
+      showToast(`Angka ${digits} diterapkan`, 'success');
+    }
+
+    async function initSupabase(showFeedback = false) {
+      const supabaseUrl = state.settings.supabaseUrl || DEFAULT_SUPABASE_URL;
+      const supabaseAnonKey = state.settings.supabaseAnonKey || DEFAULT_SUPABASE_ANON_KEY;
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncStatusText');
+
+      if (!supabaseUrl || !supabaseAnonKey || !window.supabase) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-300 inline-block';
+        label.textContent = 'Web Kasir • Mode Lokal';
+        if (showFeedback) showToast('Isi URL & Anon Key Supabase', 'error');
+        return;
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+        await pullFromSupabase();
+
+        if (realtimeChannel) {
+          await supabaseClient.removeChannel(realtimeChannel);
+        }
+
+        realtimeChannel = supabaseClient
+          .channel('kdmp-kanoman-kasir-sync')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, async () => {
+            await pullFromSupabase();
+            applyHeaderAndTheme();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
+            await pullFromSupabase();
+            renderAll();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'families' }, async () => {
+            await pullFromSupabase();
+            renderAll();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, async () => {
+            await pullFromSupabase();
+            renderAll();
+          })
+          .subscribe();
+
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-300 inline-block';
+        label.textContent = 'Web Kasir • Supabase Realtime Aktif';
+        if (showFeedback) showToast('Kasir terhubung ke Supabase Realtime', 'success');
+      } catch {
+        dot.className = 'w-2 h-2 rounded-full bg-red-300 inline-block';
+        label.textContent = 'Web Kasir • Gagal Koneksi';
+        if (showFeedback) showToast('Gagal terhubung ke Supabase', 'error');
+      }
+    }
+
+    async function pullFromSupabase() {
+      if (!supabaseClient) return;
+      try {
+        const [setRes, famRes, prdRes, trxRes] = await Promise.all([
+          supabaseClient.from('settings').select('*').eq('id', 1).maybeSingle(),
+          supabaseClient.from('families').select('*'),
+          supabaseClient.from('products').select('*'),
+          supabaseClient.from('transactions').select('*')
+        ]);
+
+        if (setRes.data) {
+          state.settings = {
+            ...state.settings,
+            appName: setRes.data.app_name ?? state.settings.appName,
+            logoUrl: setRes.data.logo_url ?? state.settings.logoUrl,
+            themeColor: setRes.data.theme_color ?? state.settings.themeColor,
+            pinAdmin: setRes.data.pin_admin ?? state.settings.pinAdmin,
+            pinPegawai: setRes.data.pin_pegawai ?? state.settings.pinPegawai
+          };
+        }
+        if (Array.isArray(famRes.data) && famRes.data.length) {
+          state.families = famRes.data.map(r => r.payload || r);
+        }
+        if (Array.isArray(prdRes.data) && prdRes.data.length) {
+          state.products = prdRes.data.map(r => r.payload || r);
+        }
+        if (Array.isArray(trxRes.data) && trxRes.data.length) {
+          state.transactions = trxRes.data.map(r => r.payload || r);
+        }
+        saveSharedState();
+      } catch {}
+    }
+
+    async function pushRecordToSupabase(table, record) {
+      if (!supabaseClient) return;
+      try {
+        await supabaseClient.from(table).upsert({ id: record.id, payload: record, updated_at: new Date().toISOString() });
+      } catch {}
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === SHARED_STORAGE_KEY) {
+        state = loadSharedState();
+        applyHeaderAndTheme();
+        renderAll();
+      }
+    });
+
+    function renderAll() {
+      populateProductDropdown();
+      renderRecentTransactions();
+      renderLookupResult();
+      renderKasirStockList();
+    }
+
+    applyHeaderAndTheme();
+    renderAll();
+    initSupabase(false);
+  </script>
+</body>
+</html>
